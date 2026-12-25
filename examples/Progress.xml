@@ -1,0 +1,65 @@
+<Project>
+  <Name>ProjectEdit demonstration</Name>
+  <Mermaid>
+    <DateFormat>YYYY-MM-DD</DateFormat>
+    <TodayMarker>off</TodayMarker>
+  </Mermaid>
+  <Tasks>
+    <Task>
+      <UID>10</UID>
+      <Name>Development</Name>
+      <Summary>1</Summary>
+      <Tasks>
+        <Task>
+          <UID>15</UID>
+          <Name>XML editor</Name>
+          <MermaidID>editor</MermaidID>
+          <Start>2027-01-04</Start>
+          <Duration>5d</Duration>
+          <PercentComplete>100</PercentComplete>
+        </Task>
+        <Task>
+          <UID>20</UID>
+          <Name>Gantt renderer</Name>
+          <MermaidID>render</MermaidID>
+          <PredecessorLink><PredecessorUID>15</PredecessorUID></PredecessorLink>
+          <Duration>5d</Duration>
+          <PercentComplete>65</PercentComplete>
+        </Task>
+        <Task>
+          <UID>31</UID>
+          <Name>CSV support</Name>
+          <MermaidID>csv</MermaidID>
+          <PredecessorLink><PredecessorUID>20</PredecessorUID></PredecessorLink>
+          <Duration>5d</Duration>
+          <PercentComplete>0</PercentComplete>
+        </Task>
+      </Tasks>
+    </Task>
+    <Task>
+      <UID>40</UID>
+      <Name>Review</Name>
+      <Summary>1</Summary>
+      <Tasks>
+        <Task>
+          <UID>43</UID>
+          <Name>Check exported tasks</Name>
+          <MermaidID>verify</MermaidID>
+          <PredecessorLink><PredecessorUID>31</PredecessorUID></PredecessorLink>
+          <PredecessorLink><PredecessorUID>20</PredecessorUID></PredecessorLink>
+          <Duration>36h</Duration>
+          <PercentComplete>0</PercentComplete>
+        </Task>
+        <Task>
+          <UID>50</UID>
+          <Name>Review complete</Name>
+          <MermaidID>review</MermaidID>
+          <PredecessorLink><PredecessorUID>43</PredecessorUID></PredecessorLink>
+          <Duration>0d</Duration>
+          <Milestone>1</Milestone>
+          <PercentComplete>0</PercentComplete>
+        </Task>
+      </Tasks>
+    </Task>
+  </Tasks>
+</Project>

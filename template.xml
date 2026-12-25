@@ -1,0 +1,47 @@
+<Project>
+  <Name>New project</Name>
+  <Mermaid>
+    <DateFormat>YYYY-MM-DD</DateFormat>
+    <AxisFormat>%b %d</AxisFormat>
+    <TickInterval>1day</TickInterval>
+    <TodayMarker>off</TodayMarker>
+  </Mermaid>
+  <Tasks>
+    <Task>
+      <UID>1</UID>
+      <Name>First phase</Name>
+      <Summary>1</Summary>
+      <Tasks>
+        <Task>
+          <UID>2</UID>
+          <Name>Build prototype</Name>
+          <MermaidID>build</MermaidID>
+          <Start>2027-01-04</Start>
+          <Duration>5d</Duration>
+          <PercentComplete>0</PercentComplete>
+        </Task>
+        <Task>
+          <UID>3</UID>
+          <Name>Test prototype</Name>
+          <MermaidID>test</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>2</PredecessorUID>
+          </PredecessorLink>
+          <Duration>3d</Duration>
+          <PercentComplete>0</PercentComplete>
+        </Task>
+        <Task>
+          <UID>4</UID>
+          <Name>Demonstration</Name>
+          <MermaidID>demo</MermaidID>
+          <Milestone>1</Milestone>
+          <PredecessorLink>
+            <PredecessorUID>3</PredecessorUID>
+          </PredecessorLink>
+          <Duration>0d</Duration>
+          <PercentComplete>0</PercentComplete>
+        </Task>
+      </Tasks>
+    </Task>
+  </Tasks>
+</Project>

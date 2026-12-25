@@ -1,0 +1,203 @@
+<Project>
+  <Name>PonziCoin · Private sandbox</Name>
+  <Mermaid>
+    <DateFormat>YYYY-MM-DD</DateFormat>
+    <AxisFormat>%b %Y</AxisFormat>
+    <TickInterval>3month</TickInterval>
+    <TodayMarker>off</TodayMarker>
+  </Mermaid>
+  <Tasks>
+    <Task>
+      <UID>1</UID>
+      <Name>Auction</Name>
+      <Summary>1</Summary>
+      <Tasks>
+        <Task>
+          <UID>2</UID>
+          <Name>Two lots, three bidders</Name>
+          <MermaidID>first</MermaidID>
+          <Start>2027-01-04</Start>
+          <Duration>14d</Duration>
+        </Task>
+        <Task>
+          <UID>3</UID>
+          <Name>First result</Name>
+          <Milestone>1</Milestone>
+          <MermaidID>demo</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>2</PredecessorUID>
+          </PredecessorLink>
+          <Duration>0d</Duration>
+        </Task>
+        <Task>
+          <UID>4</UID>
+          <Name>Ties and bid revisions</Name>
+          <MermaidID>rules</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>2</PredecessorUID>
+          </PredecessorLink>
+          <Duration>35d</Duration>
+        </Task>
+        <Task>
+          <UID>5</UID>
+          <Name>Replay after restart</Name>
+          <MermaidID>replay</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>4</PredecessorUID>
+          </PredecessorLink>
+          <Duration>35d</Duration>
+        </Task>
+        <Task>
+          <UID>6</UID>
+          <Name>Rules review</Name>
+          <Milestone>1</Milestone>
+          <MermaidID>rulesreview</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>5</PredecessorUID>
+          </PredecessorLink>
+          <Duration>0d</Duration>
+        </Task>
+      </Tasks>
+    </Task>
+    <Task>
+      <UID>7</UID>
+      <Name>Enrollment</Name>
+      <Summary>1</Summary>
+      <Tasks>
+        <Task>
+          <UID>8</UID>
+          <Name>Bind verified accounts</Name>
+          <MermaidID>identity</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>5</PredecessorUID>
+          </PredecessorLink>
+          <Duration>42d</Duration>
+        </Task>
+        <Task>
+          <UID>9</UID>
+          <Name>Enforce bid eligibility</Name>
+          <MermaidID>access</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>8</PredecessorUID>
+          </PredecessorLink>
+          <Duration>49d</Duration>
+        </Task>
+        <Task>
+          <UID>10</UID>
+          <Name>Eligibility review</Name>
+          <Milestone>1</Milestone>
+          <MermaidID>eligibilityreview</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>9</PredecessorUID>
+          </PredecessorLink>
+          <Duration>0d</Duration>
+        </Task>
+      </Tasks>
+    </Task>
+    <Task>
+      <UID>11</UID>
+      <Name>WordPress</Name>
+      <Summary>1</Summary>
+      <Tasks>
+        <Task>
+          <UID>12</UID>
+          <Name>Launch and submit bids</Name>
+          <MermaidID>entry</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>9</PredecessorUID>
+          </PredecessorLink>
+          <Duration>42d</Duration>
+        </Task>
+        <Task>
+          <UID>13</UID>
+          <Name>Show private results</Name>
+          <MermaidID>results</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>12</PredecessorUID>
+          </PredecessorLink>
+          <Duration>49d</Duration>
+        </Task>
+        <Task>
+          <UID>14</UID>
+          <Name>Site review</Name>
+          <Milestone>1</Milestone>
+          <MermaidID>sitereview</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>13</PredecessorUID>
+          </PredecessorLink>
+          <Duration>0d</Duration>
+        </Task>
+      </Tasks>
+    </Task>
+    <Task>
+      <UID>15</UID>
+      <Name>Recovery</Name>
+      <Summary>1</Summary>
+      <Tasks>
+        <Task>
+          <UID>16</UID>
+          <Name>Retry a failed close</Name>
+          <MermaidID>retry</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>13</PredecessorUID>
+          </PredecessorLink>
+          <Duration>49d</Duration>
+        </Task>
+        <Task>
+          <UID>17</UID>
+          <Name>Reconcile test awards</Name>
+          <MermaidID>audit</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>16</PredecessorUID>
+          </PredecessorLink>
+          <Duration>42d</Duration>
+        </Task>
+        <Task>
+          <UID>18</UID>
+          <Name>Recovery review</Name>
+          <Milestone>1</Milestone>
+          <MermaidID>recoveryreview</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>17</PredecessorUID>
+          </PredecessorLink>
+          <Duration>0d</Duration>
+        </Task>
+      </Tasks>
+    </Task>
+    <Task>
+      <UID>19</UID>
+      <Name>Pilot</Name>
+      <Summary>1</Summary>
+      <Tasks>
+        <Task>
+          <UID>20</UID>
+          <Name>Rehearse with test accounts</Name>
+          <MermaidID>dryrun</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>17</PredecessorUID>
+          </PredecessorLink>
+          <Duration>42d</Duration>
+        </Task>
+        <Task>
+          <UID>21</UID>
+          <Name>Invite approved testers</Name>
+          <MermaidID>pilot</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>20</PredecessorUID>
+          </PredecessorLink>
+          <Duration>49d</Duration>
+        </Task>
+        <Task>
+          <UID>22</UID>
+          <Name>Pilot review</Name>
+          <Milestone>1</Milestone>
+          <MermaidID>review</MermaidID>
+          <PredecessorLink>
+            <PredecessorUID>21</PredecessorUID>
+          </PredecessorLink>
+          <Duration>0d</Duration>
+        </Task>
+      </Tasks>
+    </Task>
+  </Tasks>
+</Project>

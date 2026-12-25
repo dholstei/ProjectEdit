@@ -40,6 +40,8 @@ The build delegates XmlCls.a and libXmlCls.so to their own Makefile. It logs sta
 
 ## First five minutes
 
+Use **File → Save As** (**Ctrl+Shift+S**) to turn an edited template into a separate project. For example, open `template.xml`, edit the project name, then save as `PonziServer.xml`. The editor switches to the new file and subsequent **Ctrl+S** saves go there. Choosing a different filename copies all current edits and leaves the original file in place. Journal history stays with the original. Use **Journal → Create** on the copy to start its own history.
+
 | Project menu | Shortcut | Result |
 |---|---|---|
 | New | Ctrl+N | Insert [template.xml](template.xml). Customize that file to change the starting plan. |

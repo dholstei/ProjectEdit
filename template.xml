@@ -10,11 +10,13 @@
     <Task>
       <UID>1</UID>
       <Name>First phase</Name>
+      <Notes/>
       <Summary>1</Summary>
       <Tasks>
         <Task>
           <UID>2</UID>
           <Name>Build prototype</Name>
+          <Notes/>
           <MermaidID>build</MermaidID>
           <Start>2027-01-04</Start>
           <Duration>5d</Duration>
@@ -23,6 +25,7 @@
         <Task>
           <UID>3</UID>
           <Name>Test prototype</Name>
+          <Notes/>
           <MermaidID>test</MermaidID>
           <PredecessorLink>
             <PredecessorUID>2</PredecessorUID>
@@ -33,6 +36,7 @@
         <Task>
           <UID>4</UID>
           <Name>Demonstration</Name>
+          <Notes/>
           <MermaidID>demo</MermaidID>
           <Milestone>1</Milestone>
           <PredecessorLink>

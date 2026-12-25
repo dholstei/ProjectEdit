@@ -8,9 +8,9 @@ import re
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QAction, QColor, QPalette
-from PyQt6.QtWidgets import QApplication, QHeaderView, QInputDialog, QMessageBox, QStyledItemDelegate
+from PyQt6.QtCore import QIODevice, QSaveFile, Qt, QTimer
+from PyQt6.QtGui import QAction, QColor, QKeySequence, QPalette
+from PyQt6.QtWidgets import QApplication, QFileDialog, QHeaderView, QInputDialog, QMessageBox, QStyledItemDelegate
 
 HERE = Path(__file__).resolve().parent
 XMLCLS = Path(os.getenv("XMLCLS_DIR", HERE.parent / "XmlCls")).expanduser().resolve()
@@ -121,6 +121,14 @@ class ProjectEditor(XmlClsEditor):
 
     def _create_menus(self):
         super()._create_menus()
+        self.save_as_action = QAction("Save &As…", self)
+        self.save_as_action.setShortcut(QKeySequence.StandardKey.SaveAs)
+        self.save_as_action.triggered.connect(self.save_as)
+        # XmlClsEdit keeps its File menu local to _create_menus().
+        file_menu = next(a.menu() for a in self.menuBar().actions()
+                         if a.menu() and self.save_action in a.menu().actions())
+        actions = file_menu.actions()
+        file_menu.insertAction(actions[actions.index(self.save_action) + 1], self.save_as_action)
         self.project_menu = self.menuBar().addMenu("&Project")
         for label, shortcut, tip, action in [
             ("&New", "Ctrl+N", "Insert the editable XML project template", self.project_new),
@@ -138,6 +146,68 @@ class ProjectEditor(XmlClsEditor):
     def _update_title(self):
         name = Path(self.filename).name if self.filename else "Untitled"
         self.setWindowTitle(f"{name}{'*' if self.dirty else ''} — ProjectEdit")
+        self.save_as_action.setEnabled(bool(self.dom))
+
+    def save_as(self):
+        if not self.dom:
+            return
+        dialog = QFileDialog(self, "Save As", self.filename or "", "XML files (*.xml);;All files (*)")
+        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        dialog.setDefaultSuffix("xml")
+        if dialog.exec():
+            self._save_as(dialog.selectedFiles()[0])
+        dialog.deleteLater()
+
+    def _save_as(self, filename):
+        target = Path(filename).resolve()
+        if self.filename and target == Path(self.filename).resolve():
+            self.save()
+            return
+        xml = self.dom.XML()
+        if not xml or self.dom.err:
+            self._error("Save As", self._dom_error())
+            return
+        journal = self.dom.XPath("string(/*/@JRNL)", str)
+        if journal or self.dom.HasJournal():
+            if journal and self.filename and target == (Path(self.filename).parent / journal).resolve():
+                self._error("Save As", "Choose a different filename from the current journal.")
+                return
+            # Loading a copy with JRNL in XmlCls would reopen the source journal.
+            # Strip bookkeeping from a detached snapshot, preserving document comments.
+            from xml.dom.minidom import parseString
+            from xml.parsers.expat import ExpatError
+            try:
+                snapshot = parseString(xml)
+            except ExpatError as exc:
+                self._error("Save As", str(exc))
+                return
+            with snapshot:
+                root = snapshot.documentElement
+                for key in ("JRNL", "STATE_JID"):
+                    if root.hasAttribute(key):
+                        root.removeAttribute(key)
+                for node in snapshot.getElementsByTagName("*"):
+                    if node.hasAttribute("JID"):
+                        node.removeAttribute("JID")
+                xml = snapshot.toxml()
+
+        data = xml.encode("utf-8")
+        output = QSaveFile(filename)
+        if (not output.open(QIODevice.OpenModeFlag.WriteOnly) or
+                output.write(data) != len(data) or not output.commit()):
+            self._error("Save As", output.errorString())
+            return
+        # Rebind XmlCls's document URL as well as the window and file watcher.
+        selection = self._selected_path()
+        self.open_file(filename)
+        self._restore_selection(selection)
+        if journal:
+            self.statusBar().showMessage("Saved without history. Use Journal → Create to start a new journal.")
+
+    def _file_changed(self, filename):
+        # Ignore a delayed notification from the previous file after Save As.
+        if self.filename and Path(filename) == Path(self.filename):
+            super()._file_changed(filename)
 
     def _add_node(self, parent, node):
         super()._add_node(parent, node)

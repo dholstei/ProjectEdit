@@ -1,7 +1,9 @@
 #include "Mermaid.h"
+#include "base64.h"
 
 #include <algorithm>
 #include <cctype>
+#include <libxml/chvalid.h>
 #include <map>
 #include <set>
 #include <sstream>
@@ -104,8 +106,27 @@ XmlNode add(XmlNode parent, const string& name, const string& text={})
     return parent.Add<Child>(XmlElement{{},name,text});
 }
 
-// Check the small vocabulary before exporting. Never silently flatten an
-// unknown subtree, a repeated singleton, or a multiline field.
+// A note can contain arbitrary task text, including fences and Mermaid
+// directives. Keep it on one comment line and decode only valid XML text.
+bool decodeNotes(const string& encoded, string& text)
+{
+    constexpr auto alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    auto padding=encoded.find_first_not_of(alphabet);
+    if (encoded.size()%4 || (padding!=string::npos && encoded.substr(padding)!="=" &&
+                            encoded.substr(padding)!="==")) return false;
+    text=base64_decode(encoded);
+    if (base64_encode(text)!=encoded) return false;
+    for (size_t i=0; i<text.size();) {
+        int width=static_cast<int>(text.size()-i);
+        int code=xmlGetUTF8Char(reinterpret_cast<const xmlChar*>(text.data()+i),&width);
+        if (code<0 || !xmlIsChar(code) || (width==2 && code<0x80) ||
+            (width==3 && code<0x800) || (width==4 && code<0x10000)) return false;
+        i+=width;
+    }
+    return true;
+}
+
+// Check the small vocabulary before exporting. Only Notes accepts multiple lines.
 bool shape(XmlNode node, const std::set<string>& fields, const string& repeated,
            const std::set<string>& containers, Error& err)
 {
@@ -116,7 +137,12 @@ bool shape(XmlNode node, const std::set<string>& fields, const string& repeated,
             err={ERR,"Unexpected or duplicate field "+key,node.GetPath()};
             return false;
         }
-        if (!containers.count(key) && (child.XPath<bool>("boolean(./*)") ||
+        if (key=="Notes") {
+            if (child.XPath<bool>("boolean(node()[not(self::text())])")) {
+                err={ERR,"Notes must contain plain text only",child.GetPath()};
+                return false;
+            }
+        } else if (!containers.count(key) && (child.XPath<bool>("boolean(./*)") ||
             !singleLine(trim(child.XPath<string>("string(.)"))))) {
             err={ERR,"Expected one nonempty line of text",child.GetPath()};
             return false;
@@ -139,11 +165,12 @@ struct Writer {
     explicit Writer(Error& e) : err(e) {}
 
     // Emit only metadata that cannot be reconstructed from the visible row.
-    // Attribute values are validated decimal strings, never task labels or paths.
-    void comment(const string& uid, const Index& metadata)
+    void comment(XmlNode task, const string& uid, const Index& metadata)
     {
         out<<"    %% <Task UID=\""<<uid<<"\"";
         for (const auto& [name,value]: metadata) out<<" "<<name<<"=\""<<value<<"\"";
+        if (task.XPath<bool>("boolean(Notes)"))
+            out<<" Notes64=\""<<base64_encode(task.XPath<string>("string(Notes)"))<<"\"";
         out<<"/>\n";
     }
     bool fail(XmlNode n, const string& message) {
@@ -166,15 +193,15 @@ struct Writer {
             if (!singleLine(name)) return fail(t,"Missing or invalid task Name");
             if (field(t,"Summary")=="1") {
                 if (grouped) return fail(t,"A Gantt section cannot contain another section");
-                if (!shape(t,{"UID","Name","Summary","Tasks"},"",{"Tasks"},err)) return false;
+                if (!shape(t,{"UID","Name","Notes","Summary","Tasks"},"",{"Tasks"},err)) return false;
                 inSection=true;
-                comment(uid,{{"Summary","1"}});
+                comment(t,uid,{{"Summary","1"}});
                 out<<"    section "<<name<<"\n";
                 if (!tasks(t.XPath<XmlNode>("./Tasks"),true)) return false;
                 continue;
             }
             if (inSection) return fail(t,"Move this task inside a summary or before the first section");
-            if (!shape(t,{"UID","Name","MermaidID","Start","Duration","Finish","PredecessorLink",
+            if (!shape(t,{"UID","Name","Notes","MermaidID","Start","Duration","Finish","PredecessorLink",
                           "Milestone","Active","Critical","PercentComplete","Summary"},
                        "PredecessorLink",{"PredecessorLink"},err)) return false;
             if (name.find(':')!=string::npos)
@@ -219,7 +246,7 @@ struct Writer {
             const bool partial=!progress.empty() && progress!="0" && !done;
             if (partial && active.empty()) metadata["AutoActive"]="1";
             if (done && active=="1") metadata["Active"]="1";
-            comment(uid,metadata);
+            comment(t,uid,metadata);
             out<<"    "<<taskLabel(name)<<" :";
             if (field(t,"Critical")=="1") out<<"crit, ";
             if (done) out<<"done, ";
@@ -240,7 +267,8 @@ std::string Mermaid::Copy(XmlNode project)
     err={};
     auto fail=[&](string msg) -> string { err={ERR,msg,"Project"}; return {}; };
     if (!project.node || project.XPath<string>("name()")!="Project") return fail("Select one Project");
-    if (project.XPath<bool>("boolean(.//@*[name()!='JID' and name()!='JRNL'])"))
+    if (project.XPath<bool>("boolean(.//@*[name()!='JID' and name()!='JRNL' and "
+                            "not(name()='STATE_JID' and parent::Project)])"))
         return fail("Project fields are elements. Unexpected XML attribute.");
     if (!shape(project,{"Name","Mermaid","Tasks"},"",{"Mermaid","Tasks"},err)) return {};
     Writer w(err);
@@ -364,7 +392,8 @@ std::string Mermaid::Convert(const string& clipboard)
         if (!task && !isTag("<Project")) continue;
         if (xml.size()>16384 || xml.size()<2 || xml.substr(xml.size()-2)!="/>" ||
             xml.find('<',1)!=string::npos || xml.find('>')!=xml.size()-1 ||
-            xml.find_first_of("&:!")!=string::npos || xml.find("xmlns")!=string::npos)
+            xml.find_first_of("&:!")!=string::npos || xml.find(" xmlns")!=string::npos ||
+            xml.find("\txmlns")!=string::npos)
             return fail("Expected a single self-closing ProjectEdit metadata element");
         XmlNode node=root.Add<Child>(xml);
         if (!node.node || root.err || node.err) return fail("Invalid XML metadata");
@@ -383,7 +412,7 @@ std::string Mermaid::Convert(const string& clipboard)
         if (!digits(uid) || uid.front()=='0' || !reserved.insert(uid).second)
             return fail("Expected a unique positive UID in Task metadata");
         for (const auto& [name,value]: attrs) {
-            if (name=="UID") continue;
+            if (name=="UID" || name=="Notes64") continue;
             if (name=="PercentComplete") {
                 if (!percent(value)) return fail("PercentComplete must be an integer from 0 to 100");
             } else if (name=="AutoID" || name=="AutoActive") {
@@ -391,6 +420,11 @@ std::string Mermaid::Convert(const string& clipboard)
             } else if (name=="Summary" || name=="Active" || name=="Critical" || name=="Milestone") {
                 if (value!="0" && value!="1") return fail("Expected 0 or 1 for "+name);
             } else return fail("Unsupported Task metadata field "+name);
+        }
+        if (attrs.count("Notes64")) {
+            if (!decodeNotes(attrs.at("Notes64"),attrs["Notes"]))
+                return fail("Invalid Notes64 metadata. Expected Base64-encoded UTF-8 text.");
+            attrs.erase("Notes64");
         }
         pending=std::move(attrs);
     }
@@ -444,12 +478,13 @@ std::string Mermaid::Convert(const string& clipboard)
             do { num=std::to_string(++uid); } while (reserved.count(num));
         }
         if (key=="section") {
-            if (!meta.empty() && (meta.size()!=2 || meta["Summary"]!="1"))
+            if (!meta.empty() && (meta.size()!=2+meta.count("Notes") || meta["Summary"]!="1"))
                 return fail("Section metadata needs UID and Summary=1");
             if (value.empty()) return fail("Section needs a name");
             auto section=add(tasks,"Task");
             add(section,"UID",num);
             add(section,"Name",value);
+            if (meta.count("Notes")) add(section,"Notes",meta.at("Notes"));
             add(section,"Summary","1");
             group=add(section,"Tasks");
             continue;

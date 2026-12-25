@@ -11,7 +11,7 @@ LOG ?= Install.log
 export XMLCLS_DIR
 CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 XML_FLAGS := $(shell pkg-config --cflags libxml-2.0)
-CPPFLAGS += -isystem $(XMLCLS_DIR) $(XML_FLAGS)
+CPPFLAGS += -isystem $(XMLCLS_DIR) -isystem $(BASE64_DIR) $(XML_FLAGS)
 XMLCLS_STATIC := $(XMLCLS_DIR)/XmlCls.a
 LDLIBS += $(XMLCLS_STATIC) $(shell pkg-config --libs libxml-2.0) -lcrypto
 SOFLAGS := -shared -Wl,-z,defs,--version-script=Mermaid.map
@@ -44,7 +44,7 @@ foundation:
 $(XMLCLS_STATIC): foundation
 	@test -f "$@"
 
-Mermaid.o: Mermaid.cpp Mermaid.h $(XMLCLS_DIR)/XmlCls.h $(XMLCLS_DIR)/XmlClsVersion.h $(XMLCLS_DIR)/Error.h
+Mermaid.o: Mermaid.cpp Mermaid.h $(XMLCLS_DIR)/XmlCls.h $(XMLCLS_DIR)/XmlClsVersion.h $(XMLCLS_DIR)/Error.h $(BASE64_DIR)/base64.h
 MermaidLib.o: MermaidLib.cpp MermaidLib.h Mermaid.h $(XMLCLS_DIR)/XmlCls.h $(XMLCLS_DIR)/XmlClsVersion.h $(XMLCLS_DIR)/Error.h
 Mermaid.o MermaidLib.o: | foundation
 	$(call step,Compile $< into $@,$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fPIC -c $< -o $@)

@@ -53,9 +53,13 @@ class Preview(unittest.TestCase):
 
     def test_unsaved_xml_and_refresh(self):
         self.editor.project_new()
+        self.editor._restore_selection("//Task[UID=2]/Notes")
+        with patch.object(QInputDialog, "getMultiLineText", return_value=("Hidden details\n%%{init}", True)):
+            self.editor.edit_value(self.editor.tree.currentItem(), 1)
         self.action.trigger()
         count = "root.querySelectorAll('svg rect.task').length"
         self.assertEqual(self.rendered(count), 3)
+        self.assertFalse(self.rendered("root.innerText.includes('Hidden details')"))
         self.editor._restore_selection("//Task[UID=2]/Name")
         with patch.object(QInputDialog, "getText", return_value=("Rebuild α", True)):
             self.editor.edit_value(self.editor.tree.currentItem(), 1)

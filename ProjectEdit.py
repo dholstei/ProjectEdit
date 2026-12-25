@@ -2,6 +2,7 @@
 """A separate application derived from the XmlCls 1.x PyQt6 tree editor."""
 
 from datetime import date
+from html import escape
 import os
 import re
 import sys
@@ -126,6 +127,7 @@ class ProjectEditor(XmlClsEditor):
             ("&Copy", "Ctrl+Shift+C", "Copy the enclosing project as a Markdown Gantt block", self.project_copy),
             ("&Render", "Ctrl+R", "Preview this project locally or open a Markdown file", self.project_render),
             ("Con&vert", "Ctrl+Shift+V", "Convert clipboard Gantt to XML for Edit → Paste", self.project_convert),
+            ("Task N&otes…", "Ctrl+Shift+N", "Add or edit notes for the selected task", self.project_notes),
         ]:
             item = QAction(label, self)
             item.setShortcut(shortcut)
@@ -145,6 +147,11 @@ class ProjectEditor(XmlClsEditor):
             return
         item.setText(1, node.XPath("string(Name)", str))
         item.setText(2, node.XPath("string(UID)", str))
+        if kind == "Task":
+            notes = node.XPath("string(Notes)", str)
+            if notes:
+                # Qt detects rich text in tooltips. Display pasted markup literally.
+                item.setToolTip(1, "<qt>" + escape(notes).replace("\n", "<br>") + "</qt>")
         summary = node.XPath("Summary = 1", bool)
         if kind == "Project" or summary:
             amount, tip = progress(node)
@@ -185,7 +192,7 @@ class ProjectEditor(XmlClsEditor):
             for node in self.dom.XPath("//Project/Mermaid", list[XmlNode]):
                 self.node_items[node.node.value].setExpanded(False)
             self.path_edit.clear()
-            self.statusBar().showMessage("Double-click a task’s % Complete bar to edit   ·   F2 edits XML   ·   Ctrl+R previews   ·   Ctrl+Shift+C copies Markdown")
+            self.statusBar().showMessage("Double-click % Complete to edit   ·   Ctrl+Shift+N edits notes   ·   F2 edits XML   ·   Ctrl+R previews   ·   Ctrl+Shift+C copies Markdown")
 
     def _restore_selection(self, path):
         # Restoring a programmatic selection is unambiguous even with Ctrl down.
@@ -241,6 +248,33 @@ class ProjectEditor(XmlClsEditor):
                          XmlElement({}, "PercentComplete", str(number)))
         self._restore_selection(path)
 
+    def project_notes(self):
+        node = self.current_node()
+        task = node.XPath("ancestor-or-self::Task[ancestor::Project][1]") if node else None
+        if not task or len(self.tree.selectedItems()) != 1:
+            self._error("Task notes", "Select one task or a field inside it.")
+            return
+        self.edit_notes(task)
+
+    def edit_notes(self, task):
+        fields = task.XPath("./Notes", list[XmlNode])
+        if len(fields) > 1 or task.XPath("boolean(Notes/node()[not(self::text())])", bool):
+            self._error("Task notes", "Use F2 to keep one plain-text Notes element per task.")
+            return
+        value = task.XPath("string(Notes)", str)
+        text, ok = QInputDialog.getMultiLineText(self, "Task notes", task.XPath("string(Name)", str), value)
+        if not ok or text == value:
+            return
+        if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", text):
+            self._error("Task notes", "Notes contain a character that XML cannot store.")
+            return
+        if fields:
+            self._replace_scalar(fields[0], "Notes", text)
+        else:
+            path = task.GetPath()
+            self._mutate(task, "Add", Position.Child, XmlElement, XmlElement({}, "Notes", text))
+            self._restore_selection(path + "/Notes")
+
     def edit_value(self, item, column):
         """Double-click a scalar to edit its value through XmlCls's journaled parse."""
         if column == PROGRESS and item.text(0) in ("Project", "Task"):
@@ -250,6 +284,11 @@ class ProjectEditor(XmlClsEditor):
             else:
                 self.statusBar().showMessage(item.toolTip(PROGRESS))
             return
+        if item.text(0) == "Notes":
+            node = XmlNode(self.dom, item.data(0, XML_NODE_ROLE))
+            if node.XPath("boolean(parent::Task/ancestor::Project)", bool):
+                self.edit_notes(node.XPath(".."))
+                return
         if item.text(0) == "PercentComplete":
             node = XmlNode(self.dom, item.data(0, XML_NODE_ROLE))
             if node.XPath("boolean(parent::Task[not(Summary=1)]/ancestor::Project)", bool):

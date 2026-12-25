@@ -46,6 +46,7 @@ The build delegates XmlCls.a and libXmlCls.so to their own Makefile. It logs sta
 | Copy | Ctrl+Shift+C | Put one complete fenced Mermaid block on the clipboard. Paste directly into a Markdown file. |
 | Render | Ctrl+R | Open a read-only preview of the selected project, including unsaved changes. With no XML open, choose a Markdown file. |
 | Convert | Ctrl+Shift+V | Replace a bare Gantt or a single fenced Mermaid block on the clipboard with one Project XML element. The open document stays unchanged. |
+| Task Notes | Ctrl+Shift+N | Add or edit multiline notes for the selected task, milestone or summary. |
 
 1. Choose **Project → New**. Expand the prototype task and double-click its Duration value. Change `5d` to `8d`. Press **Ctrl+R** to see the dependent tasks move.
 2. Select any field in that project and choose **Project → Copy**. Paste into Markdown. The clipboard already includes the opening and closing fences. **Edit → Copy** still copies ordinary XML.
@@ -55,6 +56,20 @@ The build delegates XmlCls.a and libXmlCls.so to their own Makefile. It logs sta
 A standalone `<Project>` file also opens directly. In this case **New** starts a new collection after checking for unsaved edits. Inside another XML document **New** inserts a project under the selected container. In a collection select a single project or one of its descendants to export it. To keep a standalone project intact while importing another one, use a second empty window.
 
 Try the [PonziCoin XML](examples/PonziCoin.xml) with **Project → Copy** and compare with [the original chart](examples/PonziCoin.md). The included tests check byte-for-byte equality for this example.
+
+## Task notes
+
+Keep `Name` short for the Gantt chart. Use the optional `Notes` child of a `Task` for instructions, acceptance criteria or open questions. For example, the prototype task can include these two fields.
+
+```xml
+<Name>Build prototype</Name>
+<Notes>Record startup time with the default settings.
+Attach the log and flag any run over 30 seconds.</Notes>
+```
+
+Double-click **Notes** in a new project to open the multiline editor. In an existing project, select a task or one of its fields and press **Ctrl+Shift+N**. The first saved entry adds the node if needed. Hover over the task name to read the notes without expanding the task. Journal undo and redo cover both adding and editing notes.
+
+Each task accepts one plain-text `Notes` element. The editor escapes XML characters for you. **Project → Copy** stores the UTF-8 text in the task's Mermaid comment as a Base64 `Notes64` attribute. **Project → Convert** restores the text and line breaks. The chart leaves notes out of the labels, but **anyone with the Markdown source can recover them**. The existing 16 KiB limit per Markdown line includes the encoded note and other task metadata.
 
 ## Tracking completion
 

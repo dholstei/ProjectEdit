@@ -1,0 +1,4 @@
+{
+    global: Mermaid_Copy; Mermaid_Convert; Mermaid_Error;
+    local: *;
+};

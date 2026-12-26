@@ -11,5 +11,21 @@
 </head>
 <body>
   <main id="document">Preparing preview…</main>
+  <dialog id="notes" aria-labelledby="note-title">
+    <header>
+      <div>
+        <div id="note-kind"></div>
+        <h2 id="note-title"></h2>
+      </div>
+      <button id="note-size" type="button">Expand</button>
+      <button id="note-close" type="button" aria-label="Close notes" title="Close (Esc)" autofocus>×</button>
+    </header>
+    <article tabindex="0" aria-label="Note content"></article>
+    <footer>
+      <span id="note-position" aria-live="polite"></span>
+      <button id="note-prev" type="button">← Previous</button>
+      <button id="note-next" type="button">Next →</button>
+    </footer>
+  </dialog>
 </body>
 </html>

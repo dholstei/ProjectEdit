@@ -8,8 +8,8 @@ import re
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QIODevice, QSaveFile, Qt, QTimer
-from PyQt6.QtGui import QAction, QColor, QKeySequence, QPalette
+from PyQt6.QtCore import QEvent, QIODevice, QSaveFile, Qt, QTimer
+from PyQt6.QtGui import QAction, QColor, QFontMetrics, QKeySequence, QPalette
 from PyQt6.QtWidgets import QApplication, QFileDialog, QHeaderView, QInputDialog, QMessageBox, QStyledItemDelegate
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +25,7 @@ if not QApplication.instance():
 
 
 PROGRESS = 5
+NOTE_LINK = XML_NODE_ROLE + 1
 DAY = 86400000
 UNITS = {"ms": 1, "s": 1000, "m": 60000, "h": 3600000, "d": DAY, "w": 7 * DAY}
 
@@ -111,6 +112,14 @@ class ProjectEditor(XmlClsEditor):
         self.tree.headerItem().setTextAlignment(0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.path_edit.setMinimumHeight(29)
         self.tree.setExpandsOnDoubleClick(False)
+        self.tree.setMouseTracking(True)
+        self.tree.viewport().installEventFilter(self)
+        self.tree.installEventFilter(self)
+        self.name_click = QTimer(self)
+        self.name_pressed = False
+        self.name_click.setSingleShot(True)
+        self.name_click.timeout.connect(self._open_task_note)
+        self.tree.currentItemChanged.connect(self.name_click.stop)
         self.tree.itemDoubleClicked.connect(self.edit_value)
         self.tree.setFocus()
         self.statusBar().showMessage("Project → New to start   ·   Project → Convert to import a clipboard Gantt")
@@ -217,11 +226,6 @@ class ProjectEditor(XmlClsEditor):
             return
         item.setText(1, node.XPath("string(Name)", str))
         item.setText(2, node.XPath("string(UID)", str))
-        if kind == "Task":
-            notes = node.XPath("string(Notes)", str)
-            if notes:
-                # Qt detects rich text in tooltips. Display pasted markup literally.
-                item.setToolTip(1, "<qt>" + escape(notes).replace("\n", "<br>") + "</qt>")
         summary = node.XPath("Summary = 1", bool)
         if kind == "Project" or summary:
             amount, tip = progress(node)
@@ -254,7 +258,72 @@ class ProjectEditor(XmlClsEditor):
                 font.setStrikeOut(True)
                 item.setFont(1, font)
 
+        if kind == "Task" and node.XPath("boolean(ancestor::Project)", bool):
+            notes = node.XPath("string(Notes)", str)
+            if notes.strip() and node.XPath("normalize-space(Name)", str):
+                self._link_name(item, notes)
+                for i in range(item.childCount()):
+                    if item.child(i).text(0) == "Name":
+                        self._link_name(item.child(i), notes)
+
+    def _link_name(self, item, notes):
+        item.setData(1, NOTE_LINK, True)
+        font = item.font(1)
+        font.setUnderline(True)
+        item.setFont(1, font)
+        dark = self.palette().color(QPalette.ColorRole.Base).lightness() < 128
+        item.setForeground(1, QColor("#8dd8ff" if dark else "#075da8"))
+        item.setToolTip(1, "<qt>" + escape(notes).replace("\n", "<br>") + "</qt>")
+
+    def eventFilter(self, watched, event):
+        # Only the name text acts as a link. Leave the rest of the cell for selection.
+        kind = event.type()
+        if kind == QEvent.Type.MouseButtonDblClick:
+            self.name_pressed = False
+            self.name_click.stop()
+        elif kind in (QEvent.Type.MouseMove, QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+            if watched is not self.tree.viewport():
+                return super().eventFilter(watched, event)
+            pos = event.position().toPoint()
+            index = self.tree.indexAt(pos)
+            linked = index.column() == 1 and index.data(NOTE_LINK)
+            if linked:
+                width = QFontMetrics(index.data(Qt.ItemDataRole.FontRole)).horizontalAdvance(index.data())
+                linked = pos.x() - self.tree.visualRect(index).left() <= width + 5
+            if kind == QEvent.Type.MouseMove:
+                watched.setCursor(Qt.CursorShape.PointingHandCursor if linked else Qt.CursorShape.ArrowCursor)
+            elif kind == QEvent.Type.MouseButtonPress:
+                self.name_click.stop()
+                self.name_pressed = linked and not event.modifiers()
+            elif (self.name_pressed and linked and event.button() == Qt.MouseButton.LeftButton and
+                  not event.modifiers() and index == self.tree.currentIndex()):
+                self.name_pressed = False
+                # Allow double-clicking the XML Name field to rename as usual.
+                delay = QApplication.doubleClickInterval() if self.tree.currentItem().text(0) == "Name" else 0
+                self.name_click.start(delay)
+        elif kind == QEvent.Type.KeyPress and not event.modifiers():
+            if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.tree.currentIndex().data(NOTE_LINK):
+                self._open_task_note()
+                return True
+        return super().eventFilter(watched, event)
+
+    def _open_task_note(self):
+        self.name_click.stop()
+        item = self.tree.currentItem()
+        if not item or not item.data(1, NOTE_LINK):
+            return
+        task = self.current_node().XPath("ancestor-or-self::Task[1]")
+        try:
+            from Render import NoteWindow
+        except ImportError as exc:
+            self._error("Task notes", str(exc))
+            return
+        NoteWindow(self, task.XPath("string(Name)", str), task.XPath("string(Notes)", str)).open()
+
     def populate_tree(self):
+        self.name_pressed = False
+        self.name_click.stop()
+        self.tree.viewport().unsetCursor()
         super().populate_tree()
         if self.dom:
             for node in self.dom.XPath("//Project | //Tasks | //Task[Summary=1]", list[XmlNode]):
@@ -347,6 +416,7 @@ class ProjectEditor(XmlClsEditor):
 
     def edit_value(self, item, column):
         """Double-click a scalar to edit its value through XmlCls's journaled parse."""
+        self.name_click.stop()
         if column == PROGRESS and item.text(0) in ("Project", "Task"):
             node = XmlNode(self.dom, item.data(0, XML_NODE_ROLE))
             if item.text(0) == "Task" and not node.XPath("Summary = 1", bool):

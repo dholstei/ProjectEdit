@@ -31,6 +31,58 @@ class PreviewPage(QWebEnginePage):
         return main and url == QUrl.fromLocalFile(str(ASSETS / "index.html"))
 
 
+class PreviewView(QWebEngineView):
+    """Use the same offline page and navigation policy for charts and notes."""
+    def __init__(self, parent):
+        super().__init__(parent)
+        page = PreviewPage(self)
+        self.interceptor = LocalOnly(page)
+        page.setUrlRequestInterceptor(self.interceptor)
+        for flag in ("LocalContentCanAccessRemoteUrls", "JavascriptCanOpenWindows",
+                     "JavascriptCanAccessClipboard", "AllowRunningInsecureContent"):
+            page.settings().setAttribute(getattr(QWebEngineSettings.WebAttribute, flag), False)
+        self.setPage(page)
+        self.setAcceptDrops(False)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+
+
+class NoteWindow(QDialog):
+    """Read a single live task's Markdown, even before the schedule is valid."""
+    def __init__(self, parent, title, body):
+        super().__init__(parent)
+        self.setWindowTitle(title + " — Task notes")
+        self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.resize(700, 480)
+        self.body = body
+        self.view = PreviewView(self)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.view)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        self.expand = QPushButton("Expand")
+        self.expand.clicked.connect(self._expand)
+        buttons.addWidget(self.expand)
+        close = QPushButton("Close")
+        close.clicked.connect(self.accept)
+        buttons.addWidget(close)
+        layout.addLayout(buttons)
+        QShortcut(QKeySequence("Esc"), self, activated=self.reject)
+        self.view.loadFinished.connect(self._loaded)
+        self.view.load(QUrl.fromLocalFile(str(ASSETS / "index.html")))
+
+    def _expand(self):
+        self.showNormal() if self.isMaximized() else self.showMaximized()
+        self.expand.setText("Restore" if self.isMaximized() else "Expand")
+
+    def _loaded(self, success):
+        if success:
+            self.view.page().runJavaScript("renderText(output, noteParser, " + json.dumps(self.body) + ")")
+        else:
+            self.reject()
+            self.parent()._error("Task notes", "Unable to load the local preview files.")
+
+
 class RenderWindow(QDialog):
     """Preview a Markdown snapshot. Ctrl+R updates it from the active source."""
 
@@ -42,16 +94,8 @@ class RenderWindow(QDialog):
         self.filename = None
         self.loaded = False
         self.markdown = ""
-        self.view = QWebEngineView(self)
-        self.page = PreviewPage(self.view)
-        self.interceptor = LocalOnly(self.page)
-        self.page.setUrlRequestInterceptor(self.interceptor)
-        for flag in ("LocalContentCanAccessRemoteUrls", "JavascriptCanOpenWindows",
-                     "JavascriptCanAccessClipboard", "AllowRunningInsecureContent"):
-            self.page.settings().setAttribute(getattr(QWebEngineSettings.WebAttribute, flag), False)
-        self.view.setPage(self.page)
-        self.view.setAcceptDrops(False)
-        self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.view = PreviewView(self)
+        self.page = self.view.page()
         self.view.loadFinished.connect(self._loaded)
         self.source = QPlainTextEdit(self)
         self.source.setReadOnly(True)

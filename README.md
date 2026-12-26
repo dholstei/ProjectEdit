@@ -69,9 +69,17 @@ Keep `Name` short for the Gantt chart. Use the optional `Notes` child of a `Task
 Attach the log and flag any run over 30 seconds.</Notes>
 ```
 
-Double-click **Notes** in a new project to open the multiline editor. In an existing project, select a task or one of its fields and press **Ctrl+Shift+N**. The first saved entry adds the node if needed. Hover over the task name to read the notes without expanding the task. Journal undo and redo cover both adding and editing notes.
+Double-click **Notes** in a new project to open the multiline editor. In an existing project, select a task or one of its fields and press **Ctrl+Shift+N**. The first saved entry adds the node if needed. Click a blue underlined task name to read its Markdown notes. This works directly in the tree, including when a schedule is incomplete. Double-click the XML `Name` value to rename the task. Journal undo and redo cover both adding and editing notes.
 
-Each task accepts one plain-text `Notes` element. The editor escapes XML characters for you. **Project → Copy** stores the UTF-8 text in the task's Mermaid comment as a Base64 `Notes64` attribute. **Project → Convert** restores the text and line breaks. The chart leaves notes out of the labels, but **anyone with the Markdown source can recover them**. The existing 16 KiB limit per Markdown line includes the encoded note and other task metadata.
+Each task accepts one `Notes` element containing plain text or Markdown. The editor escapes XML characters for you. **Project → Copy** stores the UTF-8 text in the task's Mermaid comment as a Base64 `Notes64` attribute. **Project → Convert** restores the text and line breaks. The chart leaves notes out of the labels, but **anyone with the Markdown source can recover them**. The existing 16 KiB limit per Markdown line includes the encoded note and other task metadata.
+
+### Read notes on the Gantt chart
+
+Open [the PonziServer example](examples/Notes.xml) with `make run FILE=examples/Notes.xml` and press **Ctrl+R**. Click **Verify startup** or its bar to read the checklist and command. Underlined labels identify tasks, milestones and sections with notes. You can also use **Tab** and **Enter** or **Space**.
+
+Use **Previous** and **Next** to browse in source order, **Expand** for a larger view and **Esc** to return to the chart. If Mermaid combines sections with the same name, their shared label opens the first note. The other notes remain available through **Next**.
+
+Notes preserve line breaks and support Markdown formatting, tables, read-only checklists and code blocks. To edit a note, use **Ctrl+Shift+N** in the tree and refresh the preview. The dialog also works when you open exported Markdown in ProjectEdit with the `Notes64` comments intact. Other Mermaid viewers ignore these comments.
 
 ## Tracking completion
 
